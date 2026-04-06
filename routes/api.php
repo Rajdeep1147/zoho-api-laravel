@@ -14,3 +14,12 @@ Route::get('/user', function (Request $request) {
 Route::get('/zoho/connect', [ZohoAuthController::class, 'redirectToZoho'])->name('zoho.connect');
 Route::get('/zoho/callback', [ZohoAuthController::class, 'handleCallback']);
 Route::post('/create-meeting', [MeetingApiController::class, 'createMeeting']);
+
+// The {sessionKey} is a parameter you'll pass from your frontend or database
+Route::put('/reschedule/{uid}', [MeetingApiController::class, 'reschedule']);
+
+Route::get('/meetings', [MeetingApiController::class, 'meetings']);
+Route::delete('/meetings/{meetingKey}', [MeetingApiController::class, 'cancel']);
+Route::get('/meetings/{meetingKey}/participants', [MeetingApiController::class, 'participants']);
+Route::get('/meetings/{meetingKey}/recording', [MeetingApiController::class, 'recording']);
+Route::get('/recordings', [MeetingApiController::class, 'recordings']);

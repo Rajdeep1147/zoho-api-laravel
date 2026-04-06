@@ -28,7 +28,13 @@ class ZohoMeetingService
 
     // 2. Use the data from your Curl
     $zsoid = env('ZOHO_ZSOID');
+    $presenterZuid = env('ZOHO_USER_ID');
     $baseUrl = "https://meeting.zoho.in/api/v2";
+
+    // Inject the correct 'presenter' key for Zoho Meeting v2
+    if ($presenterZuid && !isset($sessionData['presenter'])) {
+      $sessionData['presenter'] = (int) $presenterZuid;
+    }
 
     // Merge your curl data into the payload structure Zoho expects
     $payload = [
@@ -40,6 +46,133 @@ class ZohoMeetingService
       'Authorization' => 'Zoho-oauthtoken ' . $accessToken,
       'Content-Type'  => 'application/json'
     ])->post("$baseUrl/$zsoid/sessions.json", $payload);
+
+    return $response->json();
+  }
+
+
+  public function rescheduleMeeting($uid, $newStartTime)
+  {
+    // 1. Get a fresh token (important!)
+    $accessToken = $this->refreshAccessToken();
+
+    $zsoid = env('ZOHO_ZSOID');
+    $baseUrl = "https://meeting.zoho.in/api/v2";
+
+    // 2. Format the payload
+    $payload = [
+      'session' => [
+        'startTime' => \Carbon\Carbon::parse($newStartTime)->format('M d, Y h:i A'),
+        'timezone'  => 'Asia/Kolkata'
+      ]
+    ];
+
+    // 3. Send the PUT request to the UID endpoint
+    $response = Http::withHeaders([
+      'Authorization' => 'Zoho-oauthtoken ' . $accessToken,
+      'Content-Type'  => 'application/json'
+    ])->put("$baseUrl/$zsoid/sessions/$uid.json", $payload);
+
+    return $response->json();
+  }
+
+  /**
+   * List Zoho meetings
+   * @param string $listType 'all', 'past', 'today', 'upcoming'
+   * @param int $index Starting index
+   * @param int $count Number of records
+   */
+  public function listMeetings($listType = 'all', $index = 1, $count = 100)
+  {
+    $accessToken = $this->refreshAccessToken();
+    $zsoid = env('ZOHO_ZSOID');
+    $baseUrl = "https://meeting.zoho.in/api/v2";
+
+    $response = Http::withHeaders([
+      'Authorization' => 'Zoho-oauthtoken ' . $accessToken,
+    ])->get("$baseUrl/$zsoid/sessions.json", [
+      'listtype' => $listType,
+      'index'    => $index,
+      'count'    => $count,
+    ]);
+
+    return $response->json();
+  }
+
+  /**
+   * Cancel a Zoho meeting
+   * @param string $meetingKey The unique meeting identifier
+   * @return array|mixed
+   */
+  public function cancelMeeting($meetingKey)
+  {
+    $accessToken = $this->refreshAccessToken();
+    $zsoid = env('ZOHO_ZSOID');
+    $baseUrl = "https://meeting.zoho.in/api/v2";
+
+    $response = Http::withHeaders([
+      'Authorization' => 'Zoho-oauthtoken ' . $accessToken,
+      'Content-Type'  => 'application/json'
+    ])->delete("$baseUrl/$zsoid/sessions/$meetingKey.json");
+
+    if ($response->status() === 204) {
+      return ['success' => true, 'message' => 'Meeting deleted successfully'];
+    }
+
+    return $response->json();
+  }
+
+  /**
+   * Get meeting participants list
+   * @param string $meetingKey
+   * @param int $index
+   * @param int $count
+   */
+  public function getParticipants($meetingKey, $index = 1, $count = 100)
+  {
+    $accessToken = $this->refreshAccessToken();
+    $zsoid = env('ZOHO_ZSOID');
+    $baseUrl = "https://meeting.zoho.in/api/v2";
+
+    $response = Http::withHeaders([
+      'Authorization' => 'Zoho-oauthtoken ' . $accessToken,
+    ])->get("$baseUrl/$zsoid/participant/$meetingKey.json", [
+      'index' => $index,
+      'count' => $count,
+    ]);
+
+    return $response->json();
+  }
+
+  /**
+   * Get all organization recordings
+   */
+  public function getRecordings()
+  {
+    $accessToken = $this->refreshAccessToken();
+    $zsoid = env('ZOHO_ZSOID');
+    $baseUrl = "https://meeting.zoho.in/api/v2";
+
+    $response = Http::withHeaders([
+      'Authorization' => 'Zoho-oauthtoken ' . $accessToken,
+    ])->get("$baseUrl/$zsoid/recordings.json");
+
+    return $response->json();
+  }
+
+  /**
+   * Get recording for a specific meeting
+   * @param string $meetingKey
+   */
+  public function getMeetingRecording($meetingKey)
+  {
+    $accessToken = $this->refreshAccessToken();
+    $zsoid = env('ZOHO_ZSOID');
+    $baseUrl = "https://meeting.zoho.in/api/v2";
+
+    $response = Http::withHeaders([
+      'Authorization' => 'Zoho-oauthtoken ' . $accessToken,
+    ])->get("$baseUrl/$zsoid/recordings/$meetingKey.json");
 
     return $response->json();
   }
@@ -66,30 +199,9 @@ class ZohoMeetingService
     return $data['access_token']; // Ensure this line is here
   }
 
-  private function getFreshAccessToken()
-  {
-    $response = Http::asForm()->post('https://accounts.zoho.in/oauth/v2/token', [
-      'refresh_token' => env('ZOHO_REFRESH_TOKEN'),
-      'client_id'     => env('ZOHO_CLIENT_ID'),
-      'client_secret' => env('ZOHO_CLIENT_SECRET'),
-      'grant_type'    => 'refresh_token',
-    ]);
-
-    return $response->json()['access_token'] ?? null;
-  }
-
-  public function testZoho()
-  {
-    $token = "YOUR_CURRENT_TOKEN";
-
-    // Try .in because your screenshot showed meet.zoho.in
-    $response = Http::withHeaders([
-      'Authorization' => 'Zoho-oauthtoken ' . $token
-    ])->get('https://meeting.zoho.in/api/v2/60067243553/sessions.json');
-
-    return $response->json();
-  }
-
+  /**
+   * Summary of getAccessToken
+   */
   public function getAccessToken()
   {
     $response = Http::asForm()->post('https://accounts.zoho.in/oauth/v2/token', [
