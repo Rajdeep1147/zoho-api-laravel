@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    'zoho' => [
+        'client_id'     => env('ZOHO_CLIENT_ID'),
+        'client_secret' => env('ZOHO_CLIENT_SECRET'),
+        'redirect_uri'  => env('ZOHO_REDIRECT_URI'),
+        'region'        => env('ZOHO_REGION', 'in'), // 'com' or 'in'
+    ],
+
+    'google' => [
+        'client_id'     => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri'  => env('GOOGLE_REDIRECT_URI'),
+    ],
+
 ];

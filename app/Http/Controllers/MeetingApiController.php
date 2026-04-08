@@ -18,9 +18,6 @@ class MeetingApiController extends Controller
     // In MeetingApiController.php
     public function createMeeting(Request $request)
     {
-        // Debugging step: if you want to see what is coming in, uncomment the next line:
-        // dd($request->all()); 
-
         // Capture the session data
         $sessionData = $request->input('session');
 

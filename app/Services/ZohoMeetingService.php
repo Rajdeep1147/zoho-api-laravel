@@ -178,25 +178,63 @@ class ZohoMeetingService
   }
 
   /**
+   * Fetch authenticated user info from Zoho
+   * @param string $accessToken
+   * @return array
+   */
+  public function getUserInfo($accessToken)
+  {
+    $region = config('services.zoho.region', 'com');
+    $baseUrl = ($region === 'in') ? 'https://accounts.zoho.in' : 'https://accounts.zoho.com';
+
+    $response = Http::withHeaders([
+      'Authorization' => 'Zoho-oauthtoken ' . $accessToken,
+    ])->get("$baseUrl/oauth/user/info");
+
+    return $response->json();
+  }
+
+  /**
    * Summary of refreshAccessToken
    * @throws \Exception
    */
   public function refreshAccessToken()
   {
-    $response = Http::asForm()->post('https://accounts.zoho.in/oauth/v2/token', [
-      'refresh_token' => env('ZOHO_REFRESH_TOKEN'),
-      'client_id' => env('ZOHO_CLIENT_ID'),
+    $region = config('services.zoho.region', 'com');
+    $authUrl = ($region === 'in') ? 'https://accounts.zoho.in/oauth/v2/token' : 'https://accounts.zoho.com/oauth/v2/token';
+
+    $response = Http::asForm()->post($authUrl, [
+      'refresh_token' => env('ZOHO_REFRESH_TOKEN'), // Default to system-wide if not provided
+      'client_id'     => env('ZOHO_CLIENT_ID'),
       'client_secret' => env('ZOHO_CLIENT_SECRET'),
-      'grant_type' => 'refresh_token',
+      'grant_type'    => 'refresh_token',
     ]);
 
     $data = $response->json();
 
     if (!isset($data['access_token'])) {
-      dd($data);
+      throw new \Exception("Failed to refresh token: " . json_encode($data));
     }
 
-    return $data['access_token']; // Ensure this line is here
+    return $data['access_token'];
+  }
+
+  /**
+   * Refresh token for a specific user
+   */
+  public function refreshUserAccessToken($refreshToken)
+  {
+    $region = config('services.zoho.region', 'com');
+    $authUrl = ($region === 'in') ? 'https://accounts.zoho.in/oauth/v2/token' : 'https://accounts.zoho.com/oauth/v2/token';
+
+    $response = Http::asForm()->post($authUrl, [
+      'refresh_token' => $refreshToken,
+      'client_id'     => env('ZOHO_CLIENT_ID'),
+      'client_secret' => env('ZOHO_CLIENT_SECRET'),
+      'grant_type'    => 'refresh_token',
+    ]);
+
+    return $response->json()['access_token'] ?? null;
   }
 
   /**
@@ -204,13 +242,6 @@ class ZohoMeetingService
    */
   public function getAccessToken()
   {
-    $response = Http::asForm()->post('https://accounts.zoho.in/oauth/v2/token', [
-      'refresh_token' => env('ZOHO_REFRESH_TOKEN'),
-      'client_id' => env('ZOHO_CLIENT_ID'),
-      'client_secret' => env('ZOHO_CLIENT_SECRET'),
-      'grant_type' => 'refresh_token'
-    ]);
-
-    return $response->json()['access_token'];
+    return $this->refreshAccessToken();
   }
 }
